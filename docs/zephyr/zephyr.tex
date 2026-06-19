@@ -1,0 +1,316 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{listings} 
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+
+\definecolor{codegray}{rgb}{0.95,0.95,0.95}
+\lstset{
+    backgroundcolor=\color{codegray},
+    basicstyle=\ttfamily\small,
+    breaklines=true, % Corta las líneas largas automáticamente si es necesario
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    xleftmargin=1.5em,
+}
+
+\begin{document}
+
+\title{LSE: Desarrollo de Sistemas Embebidos con Zephyr RTOS}
+\author{Hernandez, Alexis de la Cruz}
+\date{\today}
+\maketitle
+
+\tableofcontents % Índice automático,
+\newpage
+
+\section{Introducción}
+
+Zephyr es un Sistema Operativo en Tiempo Real (RTOS) de código abierto, actualmente 
+proyecto de Linux Foundation\textsuperscript{\textregistered{}}, que tiene como 
+objetivo ser pequeño, escalable y optimizado para dispositivos con recursos limitados
+y de múltiples arquitecturas (como ARM y RISC-V entre otras).
+
+En el presente documento se presentarán entonces las ventajas de Zephyr, como descargarlo
+y crear proyectos para, en este caso, el ESP32-S3, y se explicará la implementación y uso
+de drivers y device-tree.
+
+\section{Ventajas de Zephyr RTOS}
+
+A continuación se enumerarán algunas de las ventajas de la implementación
+de aplicaciones utilizando Zephyr RTOS:
+
+\begin{itemize}
+    \item \textbf{Código abierto:} permite su uso gratuito tanto para proyectos no comerciales
+    como comerciales, y está hosteado por una organización neutral (Linux Foundation).
+    \item \textbf{Compatibilidad:} como se mencionó en la introducción es compatible con múltiples
+    arquitecturas ya sean de 32 o 64-bits, así como también sistemas multinúcleo soportando SMP
+    (\textit{Symmetric Multiprocesing}, donde el kernel decide que núcleo desarrolla cada tarea
+    para equilibrar la carga) y AMP (\textit{Asymmetric Multiprocesing}, donde los núcleos actúan
+    como sistemas independientes comunicados por un canal seguro).
+    \item \textbf{Modularidad:} permite habilitar o deshabilitar componentes y servicios según 
+    las necesidades del dispositivo, optimizando el consumo de recursos.
+    \item \textbf{Aplicación independiente al microcontrolador:} gracias a la utilización del 
+    device-tree se logra separar la capa de aplicación de la configuración de hardware. De esta 
+    forma se puede realizar un único código de aplicación compatible con múltiples plataformas 
+    al hacer configuraciones de hardware mediante el device-tree (siempre y cuando ambas 
+    plataformas cuenten con los módulos necesarios).
+    \item \textbf{Conectividad:} cuenta con soporte para Bluetooth, Bluetooth Low Energy y Wi-Fi
+    entre otros. Así como también soporta estándares como IPv4, IPv6, Ethernet, USB y CAN.
+\end{itemize}
+
+\section{Guía de Instalación}
+
+\subsection{Dependencias}
+
+Previo a la instalación propia de Zephyr se hace necesaria la instalación de las siguientes
+dependencias:
+
+\begin{center}
+\begin{tabular}{|c|c|}
+    \hline
+    \textbf{Herramienta} & \textbf{Versión mínima} \\ \hline
+    CMake    & 3.20.5    \\ \hline
+    Python    & 3.12    \\ \hline
+    Devicetree compiler    & 1.4.6    \\ \hline
+\end{tabular}
+\end{center}
+
+Dependiendo del sistema operativo que utilice debe seguir los siguientes pasos para su instalación.
+
+\subsubsection{Ubuntu}
+
+Usar \textbf{apt} para instalar las dependencias requeridas.
+
+\begin{lstlisting}
+sudo apt install --no-install-recommends git cmake ninja-build \
+    gperf ccache dfu-util device-tree-compiler wget python3-dev \
+    python3-venv python3-tk xz-utils file make gcc gcc-multilib \
+    g++-multilib libsdl2-dev libmagic1
+\end{lstlisting}
+
+Luego verificamos las versiones.
+
+\begin{lstlisting}
+cmake --version
+python3 --version
+dtc --version
+\end{lstlisting}
+
+\subsubsection{Windows}
+
+En las versiones actuales de Windows viene preinstalado \textbf{winget}, caso contrario instalarlo.
+
+\begin{lstlisting}
+winget install Kitware.CMake Ninja-build.Ninja oss-winget.gperf \
+    Python.Python.3.12 Git.Git oss-winget.dtc wget 7zip.7zip
+\end{lstlisting}
+
+Si se tiene un error indicando falla en la instalación de Gperf se debe realizar una instalación
+manual desde \href{https://gnuwin32.sourceforge.net/packages/gperf.htm}{Gperf for Windows}. Una vez
+instalado se debe añadir manualmente al PATH de Windows desde las variables de entorno, editando donde
+dice path agregando la ruta. La ruta por defecto es \path{C:\Program Files(x86)\GnuWin32\bin}. 
+Si elegiste otra ubicación, la ruta será \path{ruta_de_instalacion\GnuWin32\bin}. También puede
+ser necesario añadir 7zip al PATH.
+
+\subsubsection{MacOS}
+
+Primero se debe instalar \textbf{Homebrew} y añadirlo al PATH.
+
+\begin{lstlisting}
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew /install/HEAD/install.sh)"
+(echo; echo 'eval "$(/opt/homebrew/bin/brew shellenv)"')>>~/.zprofile
+source ~/.zprofile
+\end{lstlisting}
+
+Luego se instalan las dependencias con \textbf{brew} y se agrega Python al PATH.
+
+\begin{lstlisting}
+brew install cmake ninja gperf python3 python-tk ccache qemu dtc \
+    libmagic wget openocd
+(echo; echo 'export PATH="'$(brew --prefix)'/opt/python/libexec/bin:  $PATH"') >> ~/.zprofile
+source ~/.zprofile
+\end{lstlisting}
+
+\subsection{Descargar Zephyr e instalar dependencias de Python}
+
+A continuación se clonará Zephyr y sus módulos, el nombre y la ruta de instalación se pueden
+elegir libremente. El entorno virtual creado se debe activar siempre que se empiece a trabajar.
+
+\subsubsection{Ubuntu y MacOS}
+
+Creamos y activamos el entorno virtual e instalamos \textbf{west}.
+
+\begin{lstlisting}
+python3 -m venv ~/zephyrproject/.venv
+source ~/zephyrproject/.venv/bin/activate
+pip install west
+\end{lstlisting}
+
+Finalmente, se obtiene el código fuente de Zephyr e instalamos las dependencias de Python.
+
+\begin{lstlisting}
+west init ~/zephyrproject
+cd ~/zephyrproject
+west update
+west zephyr-export
+west packages pip --install
+\end{lstlisting}
+
+\subsubsection{Windows}
+
+Se realizan los mismos pasos que en Ubuntu y MacOS con distintos comandos.
+
+\begin{lstlisting}
+cd %HOMEPATH%
+py -3.12 -m venv zephyrproject\.venv
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+zephyrproject\.venv\Scripts\activate.bat
+pip install west
+west init zephyrproject
+cd zephyrproject
+west update
+west zephyr-export
+cmd /c zephyr\scripts\utils\west-packages-pip-install.cmd
+\end{lstlisting}
+
+\subsection{Instalar el SDK de Zephyr}
+
+El SDK de Zephyr incluye el compilador, el linker y otros programas necesarios para compilar las aplicaciones.
+
+\subsubsection{Ubuntu y MacOS}
+
+\begin{lstlisting}
+cd ~/zephyrproject/zephyr
+west sdk install
+\end{lstlisting}
+
+\subsubsection{Windows}
+
+\begin{lstlisting}
+cd %HOMEPATH%\zephyrproject\zephyr
+west sdk install
+\end{lstlisting}
+
+\section{Compilación del Hello World}
+
+\subsection{Determinar el board}
+
+Lo primero que se debe realizar es determinar si nuestra placa de desarrollo es compatible
+con el código de ejemplo, para esto se busca el nombre en \href{https://docs.zephyrproject.org/latest/boards/index.html#boards=}{Supported Boards and Shields}.
+
+En el caso del ESP32-S3-DevKitC el nombre dado a la placa es \textbf{esp32s3\_devkitc}. El ESP32-S3 tiene
+dos núcleos y soporta AMP, de esta forma se pueden cargar dos aplicaciones diferentes para ejecutar.
+
+\begin{itemize}
+    \item \textbf{PROCPU:} los drivers seriales administrados por Zephyr todavía no están
+    implementados para la APPCPU, como resultado las APIs para salida serial (como printk,
+    el logging o la consola por UART) solo funcionarán con la PROCPU. Se especifica como:
+    \textbf{esp32s3\_devkitc/esp32s3/procpu} en el proceso de compilación.
+    \item \textbf{APPCPU:} como se mencionó anteriormente este núcleo no permite utilizar 
+    APIs para salida serial. Se especifica como:\textbf{esp32s3\_devkitc/esp32s3/appcpu} 
+    en el proceso de compilación.
+\end{itemize}
+
+\subsection{Información relevante}
+
+Es importante mencionar que en la página dada por Zephyr para el microcontrolador 
+(\href{https://docs.zephyrproject.org/latest/boards/espressif/esp32s3_devkitc/doc/index.html}{ESP32-S3-DevKitC})
+se especifican las características del chip así como también las interfaces digitales y analógicas,
+timers, seguridad y modos de bajo consumo. 
+
+También nos dan una tabla indicando las características de hardware disponibles, 
+indicando si esta está integrada en el chip o en la placa de desarrollo,
+el número de instancias habilitadas o inhabilitadas por defecto (clickeando nos 
+redirige hacia un repositorio detallando el device tree)y el compatible para
+el device tree. 
+
+Por último antes de compilar el código de Hello World es necesario realizar la siguiente
+instalación en el directorio de \path{zephyrproject} (o como lo hayan llamado).
+
+\begin{lstlisting}
+west blobs fetch hal_espressif
+\end{lstlisting}
+
+\subsection{Compilación y carga del programa}
+
+Ubicándonos en el directorio \path{zephyrproject/zephyr} compilamos el programa de
+ejemplo.
+
+\begin{lstlisting}
+west build -p always -b esp32s3_devkitc/esp32s3/procpu samples/ 
+    hello_world
+\end{lstlisting}
+
+La opción \textbf{-p always} indica que siempre se va a hacer una compilación limpia
+del proyecto (elimina el build previo), también se puede utilizar \textbf{-p auto} 
+donde el programa determina si es necesaria una compilación limpia o no. Luego del
+\textbf{-b} se especifica el nombre de la placa y por último se indica la carpeta
+del proyecto a compilar.
+
+Si no hubo ninguna falla se debe ver por consola lo siguiente.
+
+\begin{lstlisting}
+Memory region      Used Size  Region Size  %age Used
+        FLASH:      134880 B    8388352 B      1.61%
+  iram0_0_seg:       34736 B     415492 B      8.36%
+  dram0_0_seg:       37136 B     399108 B      9.30%
+  irom0_0_seg:       16356 B        32 MB      0.05%
+  drom0_0_seg:       69344 B        32 MB      0.21%
+ rtc_iram_seg:           0 B         8 KB      0.00%
+ rtc_slow_seg:          36 B         8 KB      0.44%
+     IDT_LIST:           0 B         8 KB      0.00%
+Generating files from /home/alexis-hernandez/zephyrproject/zephyr/build/zephyr/zephyr.elf for board: esp32s3_devkitc/esp32s3/procpu
+esptool v5.2.0
+Creating ESP32-S3 image...
+Image has only RAM segments visible. ROM segments are hidden and SHA256 digest is not appended.
+Merged 11 ELF sections.
+Successfully created ESP32-S3 image.
+\end{lstlisting}
+
+Finalmente cargamos el código.
+
+\begin{lstlisting}
+west flash
+\end{lstlisting}
+
+Si se realizó correctamente debemos ver algo similar a lo siguiente.
+\begin{lstlisting}
+-- west flash: rebuilding
+ninja: no work to do.
+-- west flash: using runner esp32
+-- runners.esp32: reset after flashing requested
+-- runners.esp32: Flashing esp32 chip on None (921600bps)
+esptool v5.2.0
+Connected to ESP32-S3 on /dev/ttyACM0:
+Chip type:          ESP32-S3 (QFN56) (revision v0.2)
+Features:           Wi-Fi, BT 5 (LE), Dual Core + LP Core, 240MHz, Embedded PSRAM 8MB (AP_3v3)
+Crystal frequency:  40MHz
+MAC:                c0:4e:30:0a:bf:a8
+
+Stub flasher running.
+Changing baud rate to 921600...
+Changed.
+
+Configuring flash size...
+Flash will be erased from 0x00000000 to 0x00020fff...
+Wrote 134880 bytes at 0x00000000 in 1.8 seconds (607.1 kbit/s).
+Hash of data verified.
+
+Hard resetting via RTS pin...
+\end{lstlisting}
+
+Para ver el funcionamiento del programa abrimos un monitor serial en el puerto correspondiente
+con un baud rate de 115200 (velocidad por defecto) y presionamos el botón de reset. Se debe ver 
+el siguiente log luego de toda la inicialización.
+
+\begin{lstlisting}
+*** Booting Zephyr OS build v4.4.0-rc1-178-gccfd5efa09f9 ***
+Hello World! esp32s3_devkitc/esp32s3/procpu
+\end{lstlisting}
+
+\end{document}
