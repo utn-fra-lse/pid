@@ -5,17 +5,32 @@
 \usepackage{listings} 
 \usepackage{xcolor}
 \usepackage{hyperref}
-
+\usepackage{accsupp}
+\usepackage{dirtree}
 
 \definecolor{codegray}{rgb}{0.95,0.95,0.95}
 \lstset{
     backgroundcolor=\color{codegray},
     basicstyle=\ttfamily\small,
     breaklines=true, % Corta las líneas largas automáticamente si es necesario
+    breakindent=20pt,
+    breakatwhitespace=true,
     frame=single,
     numbers=left,
-    numberstyle=\tiny\color{gray},
+    numberstyle=\tiny\color{gray}\noncopynumber,
     xleftmargin=1.5em,
+    keepspaces=true,
+    literate={-}{{-}}1,
+    escapeinside={(*}{*)},
+}
+
+\newcommand{\noncopynumber}[1]{%
+    \BeginAccSupp{ActualText={}}#1\EndAccSupp{}%
+}
+
+% Crea una etiqueta estética justo encima del marco gris, simulando una línea cero
+\newcommand{\codeheader}[1]{%
+    \vspace{0em}\noindent{\small\sffamily\bfseries\color{gray}#1}\vspace{-0.2em}%
 }
 
 \begin{document}
@@ -34,6 +49,8 @@ Zephyr es un Sistema Operativo en Tiempo Real (RTOS) de código abierto, actualm
 proyecto de Linux Foundation\textsuperscript{\textregistered{}}, que tiene como 
 objetivo ser pequeño, escalable y optimizado para dispositivos con recursos limitados
 y de múltiples arquitecturas (como ARM y RISC-V entre otras).
+
+\smallskip
 
 En el presente documento se presentarán entonces las ventajas de Zephyr, como descargarlo
 y crear proyectos para, en este caso, el ESP32-S3, y se explicará la implementación y uso
@@ -87,10 +104,7 @@ Dependiendo del sistema operativo que utilice debe seguir los siguientes pasos p
 Usar \textbf{apt} para instalar las dependencias requeridas.
 
 \begin{lstlisting}
-sudo apt install --no-install-recommends git cmake ninja-build \
-    gperf ccache dfu-util device-tree-compiler wget python3-dev \
-    python3-venv python3-tk xz-utils file make gcc gcc-multilib \
-    g++-multilib libsdl2-dev libmagic1
+sudo apt install --no-install-recommends git cmake ninja-build gperf ccache dfu-util device-tree-compiler wget python3-dev python3-venv python3-tk xz-utils file make gcc gcc-multilib g++-multilib libsdl2-dev libmagic1
 \end{lstlisting}
 
 Luego verificamos las versiones.
@@ -105,17 +119,21 @@ dtc --version
 
 En las versiones actuales de Windows viene preinstalado \textbf{winget}, caso contrario instalarlo.
 
+\codeheader{CMD (Batchfile) y PowerShell}
+
 \begin{lstlisting}
-winget install Kitware.CMake Ninja-build.Ninja oss-winget.gperf \
-    Python.Python.3.12 Git.Git oss-winget.dtc wget 7zip.7zip
+winget install Kitware.CMake Ninja-build.Ninja oss-winget.gperf Python.Python.3.12 Git.Git oss-winget.dtc wget 7zip.7zip
 \end{lstlisting}
 
 Si se tiene un error indicando falla en la instalación de Gperf se debe realizar una instalación
 manual desde \href{https://gnuwin32.sourceforge.net/packages/gperf.htm}{Gperf for Windows}. Una vez
 instalado se debe añadir manualmente al PATH de Windows desde las variables de entorno, editando donde
 dice path agregando la ruta. La ruta por defecto es \path{C:\Program Files(x86)\GnuWin32\bin}. 
-Si elegiste otra ubicación, la ruta será \path{ruta_de_instalacion\GnuWin32\bin}. También puede
-ser necesario añadir 7zip al PATH.
+Si elegiste otra ubicación, la ruta será \path{ruta_de_instalacion\GnuWin32\bin}. 
+
+\smallskip
+
+Suele ser necesario añadir 7zip al PATH en caso de tener errores en pasos posteriores.
 
 \subsubsection{MacOS}
 
@@ -130,13 +148,13 @@ source ~/.zprofile
 Luego se instalan las dependencias con \textbf{brew} y se agrega Python al PATH.
 
 \begin{lstlisting}
-brew install cmake ninja gperf python3 python-tk ccache qemu dtc \
-    libmagic wget openocd
+brew install cmake ninja gperf python3 python-tk ccache qemu dtc libmagic wget openocd
 (echo; echo 'export PATH="'$(brew --prefix)'/opt/python/libexec/bin:  $PATH"') >> ~/.zprofile
 source ~/.zprofile
 \end{lstlisting}
 
 \subsection{Descargar Zephyr e instalar dependencias de Python}
+\label{zephyr_y_python}
 
 A continuación se clonará Zephyr y sus módulos, el nombre y la ruta de instalación se pueden
 elegir libremente. El entorno virtual creado se debe activar siempre que se empiece a trabajar.
@@ -165,6 +183,7 @@ west packages pip --install
 
 Se realizan los mismos pasos que en Ubuntu y MacOS con distintos comandos.
 
+\codeheader{CMD (Batchfile)}
 \begin{lstlisting}
 cd %HOMEPATH%
 py -3.12 -m venv zephyrproject\.venv
@@ -176,6 +195,20 @@ cd zephyrproject
 west update
 west zephyr-export
 cmd /c zephyr\scripts\utils\west-packages-pip-install.cmd
+\end{lstlisting}
+
+\codeheader{PowerShell}
+\begin{lstlisting}
+cd $Env:HOMEPATH
+py -3.12 -m venv zephyrproject\.venv
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+zephyrproject\.venv\Scripts\Activate.ps1
+pip install west
+west init zephyrproject
+cd zephyrproject
+west update
+west zephyr-export
+python -m pip install @((west packages pip) -split ' ')
 \end{lstlisting}
 
 \subsection{Instalar el SDK de Zephyr}
@@ -191,8 +224,15 @@ west sdk install
 
 \subsubsection{Windows}
 
+\codeheader{CMD (Batchfile)}
 \begin{lstlisting}
 cd %HOMEPATH%\zephyrproject\zephyr
+west sdk install
+\end{lstlisting}
+
+\codeheader{PowerShell}
+\begin{lstlisting}
+cd $Env:HOMEPATH\zephyrproject\zephyr
 west sdk install
 \end{lstlisting}
 
@@ -202,6 +242,8 @@ west sdk install
 
 Lo primero que se debe realizar es determinar si nuestra placa de desarrollo es compatible
 con el código de ejemplo, para esto se busca el nombre en \href{https://docs.zephyrproject.org/latest/boards/index.html#boards=}{Supported Boards and Shields}.
+
+\smallskip
 
 En el caso del ESP32-S3-DevKitC el nombre dado a la placa es \textbf{esp32s3\_devkitc}. El ESP32-S3 tiene
 dos núcleos y soporta AMP, de esta forma se pueden cargar dos aplicaciones diferentes para ejecutar.
@@ -223,11 +265,15 @@ Es importante mencionar que en la página dada por Zephyr para el microcontrolad
 se especifican las características del chip así como también las interfaces digitales y analógicas,
 timers, seguridad y modos de bajo consumo. 
 
+\smallskip
+
 También nos dan una tabla indicando las características de hardware disponibles, 
 indicando si esta está integrada en el chip o en la placa de desarrollo,
 el número de instancias habilitadas o inhabilitadas por defecto (clickeando nos 
 redirige hacia un repositorio detallando el device tree)y el compatible para
 el device tree. 
+
+\smallskip
 
 Por último antes de compilar el código de Hello World es necesario realizar la siguiente
 instalación en el directorio de \path{zephyrproject} (o como lo hayan llamado).
@@ -242,8 +288,7 @@ Ubicándonos en el directorio \path{zephyrproject/zephyr} compilamos el programa
 ejemplo.
 
 \begin{lstlisting}
-west build -p always -b esp32s3_devkitc/esp32s3/procpu samples/ 
-    hello_world
+west build -p always -b esp32s3_devkitc/esp32s3/procpu samples/hello_world
 \end{lstlisting}
 
 La opción \textbf{-p always} indica que siempre se va a hacer una compilación limpia
@@ -251,6 +296,8 @@ del proyecto (elimina el build previo), también se puede utilizar \textbf{-p au
 donde el programa determina si es necesaria una compilación limpia o no. Luego del
 \textbf{-b} se especifica el nombre de la placa y por último se indica la carpeta
 del proyecto a compilar.
+
+\smallskip
 
 Si no hubo ninguna falla se debe ver por consola lo siguiente.
 
@@ -313,4 +360,246 @@ el siguiente log luego de toda la inicialización.
 Hello World! esp32s3_devkitc/esp32s3/procpu
 \end{lstlisting}
 
+\section{Creación de Proyectos}
+
+A continuación se presentarán dos formas posibles de crear proyectos para Zephyr, es importante aclarar
+que ninguna ruta/carpeta debe contener espacios para un correcto funcionamiento.
+
+\smallskip
+
+Hasta el momento lo que debemos tener como directorios es el mostrado a continuación, donde \path{<home>} 
+representa \path{~/} en Linux y MacOS o \path{%userprofile%} en Windows. 
+
+\smallskip
+
+\dirtree{%
+    .1 <home>/.
+    .2 zephyrproject/.
+}
+
+\subsection{Aplicación en el Workspace de Zephyr}
+
+Una de las formas de crear una aplicación de Zephyr es hacerlo directamente dentro del directorio zephyrproject,
+de esta manera no tendremos que vincular \textbf{west} para lograr compilar el proyecto. Este formato es útil
+para pruebas rápidas, pero a largo plazo desorganiza el espacio de trabajo y dificulta la integración con GitHub.
+
+\smallskip
+
+La estructura de las aplicaciones resulta de la siguiente forma.
+
+\smallskip
+
+\dirtree{%
+    .1 zephyrproject/.
+    .2 .west/.
+    .3 config.
+    .2 zephyr/.
+    .2 bootloader/.
+    .2 modules/.
+    .2 tools/.
+    .2 aplicaciones/.
+    .3 aplicacion\_1/.
+    .3 aplicacion\_2/.
+}
+
+\subsection{Aplicación en Repositorio}
+
+La forma más sencilla de independizar un proyecto de Zephyr de su carpeta de instalación es utilizar
+un archivo de configuración de workspace del siguiente modo.
+
+\smallskip
+
+\dirtree{%
+    .1 <home>/.
+    .2 zephyrproject/.
+    .3 .west/.
+    .4 config.
+    .3 zephyr/.
+    .3 bootloader/.
+    .3 modules/.
+    .3 ....
+    .2 repositorios/.
+    .3 .west/.
+    .4 config.
+    .3 repositorio\_1/.
+    .4 aplicacion\_1/.
+    .4 aplicacion\_2/.
+    .3 repositorio\_2/.
+    .4 aplicacion\_1/.
+    .3 ....
+}
+
+\smallskip
+
+El archivo \path{repositorios/.west/config} es el encargado de indicarle a \textbf{west} donde se
+encuentra la instalación de Zephyr, el contenido de dicho archivo (sin extensión) se muestra a continuación,
+donde se deben reemplazar las rutas según su sistema operativo, dirección de zephyrproject y el nombre dado.
+
+\begin{lstlisting}
+[manifest]
+path = /home/alexis-hernandez/zephyrproject/zephyr
+file = west.yml
+
+[zephyr]
+base = /home/alexis-hernandez/zephyrproject/zephyr
+\end{lstlisting}
+
+\subsection{Estructura de Aplicación}
+
+Los archivos mínimos que debe contener una aplicación de Zephyr son los siguientes:
+
+\smallskip
+
+\dirtree{%
+    .1 aplicacion/.
+    .2 {CMakeLists.txt}.
+    .2 {app.overlay}.
+    .2 {prj.conf}.
+    .2 src/.
+    .3 {main.c}.
+}
+
+\begin{itemize}
+    \item \textbf{CMakeLists.txt:} este archivo le indica al compilador donde encontrar los archivos de la aplicación y vincula el proyecto con el entorno de compilación y las librerías de Zephyr.
+    \item \textbf{app.overlay:} indica cambios específicos de la aplicación que deben aplicarse al devicetree base de la placa. Su objetivo suele ser configurar algo del hardware que es utilizado por la aplicación.
+
+            Por defecto el compilador busca este archivo para aplicar un overlay, pero se pueden añadir varios para distintas placas.
+    \item \textbf{prj.conf:} especifica que características y periféricos necesita activar o desactivar nuestra aplicación, como lo puede ser el GPIO, la FPU, etc.
+    
+            Al igual que el punto anterior se busca este archivo por defecto, pero se pueden tener múltiples. 
+    \item \textbf{main.c:} es el código fuente de la aplicación, puede ser en C, C++ o asembler. 
+\end{itemize}
+
+Generalmente, no se utiliza el archivo app.overlay, en su defecto se crea una carpeta board con los distintos overlays, resultando finalmente.
+
+\smallskip
+
+\dirtree{%
+    .1 aplicacion/.
+    .2 {CMakeLists.txt}.
+    .2 {prj.conf}.
+    .2 boards/.
+    .3 {board\_1.overlay}.
+    .3 {board\_2.overlay}.
+    .2 src/.
+    .3 {main.c}.
+}
+
+\smallskip
+
+De esta forma, al momento de compilar, debemos especificar en el comando con que overlay queremos realizar la acción.
+
+\subsection{Integración con Visual Studio Code}
+
+La integración con Visual Studio Code permite trabajar de forma más cómoda. Al incluir una carpeta \path{.vscode} 
+en la aplicación se automatiza la configuración del entorno para el motor de IntelliSense. Esto proporciona características
+como el autocompletado, la navegación entre definiciones y la detección temprana de errores de sintaxis o tipado en tiempo real,
+dándonos una idea de si el código realizado compilará.
+
+\smallskip
+
+Al compilar un proyecto de Zephyr se crea un directorio \path{build}, donde se encuentra el archivo \path{compile_commands.json}.
+Este archivo indica donde se encuentran las dependencias de Zephyr.
+
+\smallskip
+
+\dirtree{%
+    .1 aplicacion/.
+    .2 {.vscode/}.
+    .3 {settings.json}.
+    .2 {CMakeLists.txt}.
+    .2 ....
+}
+
+\smallskip
+
+En el archivo \path{.vscode/settings.json} indicaremos que configuración de Visual Studio Code modificaremos, que en este caso 
+corresponde a la ubicación de los comandos de compilación. 
+
+\begin{lstlisting}
+{
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json"
+}
+\end{lstlisting}
+
+De esta forma, si compilamos la aplicación, los "errores" indicados por Visual Studio Code desaparecerán. Es importante
+aclarar que si en el \path{main.c} no incluimos las librerías necesarias al añadirlas debemos compilar nuevamente para obtener sus rutas.
+
+\subsection{Template de Aplicación}
+
+Como plantilla base para trabajar proponemos una aplicación como la siguiente.
+
+\smallskip
+
+\dirtree{%
+    .1 aplicacion/.
+    .2 {.vscode/}.
+    .3 {settings.json}.
+    .2 {CMakeLists.txt}.
+    .2 {prj.conf}.
+    .2 boards/.
+    .3 {esp32s3.overlay}.
+    .2 src/.
+    .3 {main.c}.
+}
+
+\subsubsection{settings.json}
+
+\begin{lstlisting}
+{
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json"
+}
+\end{lstlisting}
+
+\subsubsection{CMakeLists.txt}
+
+\begin{lstlisting}
+cmake_minimum_required(VERSION 3.20.5)
+
+find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
+
+project(template)
+
+target_sources(app PRIVATE src/main.c)
+\end{lstlisting}
+
+\begin{itemize}
+    \item \textbf{cmake\_minimum\_required:} define la versión minima de CMake necesaria.
+    \item \textbf{find\_package:} se encarga de indicar donde se encuentra Zephyr. En caso de no tener \path{.west/config} dará error de compilación al no encontrarlo.
+    \item \textbf{project:} indica el nombre de la aplicación, no afecta a la compilación.
+    \item \textbf{target\_sources:} añade el archivo fuente \path{src/main.c} al objetivo de compilación (app). El objetivo viene fijado por Zephyr y no es modificable.
+\end{itemize}
+
+\subsubsection{prj.config y esp32s3.overlay}
+
+Al ser un código base no necesitamos configurar nada, esto depende de la aplicación especifica.
+
+\subsubsection{main.c}
+
+\begin{lstlisting}
+#include <zephyr/kernel.h>
+
+int main(void) {
+    printk("Hello World!\n");
+
+    return 0;
+}
+\end{lstlisting}
+
+Simplemente, incluimos el Kernel de Zephyr para generar el \path{compile_commands.json} y mostramos un "Hello World!".
+
+\subsubsection{Compilación}
+
+Al tener abierta la carpeta de la aplicación en Visual Studio Code podemos ir a la terminal, ubicando la ruta correspondiente al código,
+y, una vez activado el entorno virtual (mostrado en sección \ref{zephyr_y_python}), ejecutamos el siguiente comando.
+
+\begin{lstlisting}
+west build -p auto -b esp32s3_devkitc/esp32s3/procpu
+\end{lstlisting}
+
+Como ya nos encontramos en la carpeta de la aplicación no es necesaria indicarla. En caso de incluir el overlay se hace de la siguiente manera.
+
+\begin{lstlisting}
+west build -p always -b esp32s3_devkitc/esp32s3/procpu --            -DDTC_OVERLAY_FILE=boards/esp32s3.overlay
+\end{lstlisting}
 \end{document}
