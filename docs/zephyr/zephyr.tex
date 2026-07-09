@@ -7,6 +7,7 @@
 \usepackage{hyperref}
 \usepackage{accsupp}
 \usepackage{dirtree}
+\usepackage{array}
 
 \definecolor{codegray}{rgb}{0.95,0.95,0.95}
 \lstset{
@@ -445,6 +446,7 @@ base = /home/alexis-hernandez/zephyrproject/zephyr
 \end{lstlisting}
 
 \subsection{Estructura de Aplicación}
+\label{estructura_app}
 
 Los archivos mínimos que debe contener una aplicación de Zephyr son los siguientes:
 
@@ -564,7 +566,7 @@ target_sources(app PRIVATE src/main.c)
 \end{lstlisting}
 
 \begin{itemize}
-    \item \textbf{cmake\_minimum\_required:} define la versión minima de CMake necesaria.
+    \item \textbf{cmake\_minimum\_required:} define la versión mínima de CMake necesaria.
     \item \textbf{find\_package:} se encarga de indicar donde se encuentra Zephyr. En caso de no tener \path{.west/config} dará error de compilación al no encontrarlo.
     \item \textbf{project:} indica el nombre de la aplicación, no afecta a la compilación.
     \item \textbf{target\_sources:} añade el archivo fuente \path{src/main.c} al objetivo de compilación (app). El objetivo viene fijado por Zephyr y no es modificable.
@@ -572,7 +574,7 @@ target_sources(app PRIVATE src/main.c)
 
 \subsubsection{prj.config y esp32s3.overlay}
 
-Al ser un código base no necesitamos configurar nada, esto depende de la aplicación especifica.
+Al ser un código base no necesitamos configurar nada, esto depende de la aplicación específica.
 
 \subsubsection{main.c}
 
@@ -602,4 +604,427 @@ Como ya nos encontramos en la carpeta de la aplicación no es necesaria indicarl
 \begin{lstlisting}
 west build -p always -b esp32s3_devkitc/esp32s3/procpu --            -DDTC_OVERLAY_FILE=boards/esp32s3.overlay
 \end{lstlisting}
+
+\section{Devicetree}
+
+Un devicetree es, como dice el nombre, un árbol. Es una estructura de datos que describe el hardware de forma jerárquica.
+
+\smallskip
+
+Zephyr utiliza el devicetree para describir el hardware disponible en las placas y especificar su configuración inicial. 
+
+\subsection{Ejemplo}
+
+\begin{lstlisting}
+/dts-v1/;
+
+/ {
+    a-node {
+        subnode_nodelabel: a-sub-node {
+            foo = <3>;
+        };
+    };
+};
+\end{lstlisting}
+
+\subsubsection{Nodos}
+
+Como se ve en el ejemplo el devicetree está compuesto por nodos. Donde tenemos la raíz \path{/}, un nodo llamado \path{a-node}
+hijo del nodo raíz, y un nodo \path{a-sub-node} hijo del nodo \path{a-node}. 
+
+\smallskip
+
+Los nodos pueden tener etiquetas para referirse a determinado nodo, como lo es \path{subnode_nodelabel} del nodo \path{a-sub-node}. 
+Nos damos cuenta de que los nodos se escriben separados por "\textbf{-}"\ y las etiquetas separadas por "\textbf{\_}". 
+
+\subsection{Propiedades}
+
+Cada nodo a su vez puede tener propiedades, estas son pares nombre-valor, en el ejemplo dado tenemos la propiedad \textbf{foo} 
+con un valor de 3. Las propiedades pueden ser de distintos tipos.
+
+\begin{center}
+% Definimos el entorno de la tabla con el centrado horizontal y vertical
+\begin{tabular}{|>{\centering\arraybackslash}m{2.4cm}|>{\centering\arraybackslash}m{6.5cm}|>{\centering\arraybackslash}m{5.5cm}|}
+    \hline
+    \textbf{Tipo} & \textbf{Escritura}                      & \textbf{Ejemplo} \\ \hline
+    string        & Entre comillas dobles                   & a-string = "hola"; \\ \hline
+    int           & Entre \textless\ y \textgreater\                             & a-int = \textless1\textgreater;\\ \hline
+    boolean       & Al colocar el nombre es true            & true-boolean; \\ \hline
+    array         & Entre \textless\ y \textgreater\ separados por espacios      & array = \textless0x123 123 0\textgreater; \\ \hline
+    uint8-array   & En hexadecimal entre corchetes sin 0x   & byte-array = [0010 ab]; \\ \hline
+    string-array  & Strings separados por comas             & string-array = "hola", "mundo"; \\ \hline
+    phandle       & Entre \textless\ y \textgreater\                             & a-phandle = \textless\&node0\textgreater; \\ \hline
+    phandles      & Entre \textless\ y \textgreater\ separados por espacios      & phandles = \textless\&node0 \&node1\textgreater; \\ \hline
+    phandle-array & Entre \textless\ y \textgreater\ separados por espacios      & phandle-array = \textless\&node0 1 2\textgreater, \textless\&node1 3 4\textgreater; \\ \hline
+\end{tabular}
+\end{center}
+
+\subsection{Propiedades importantes}
+
+\begin{itemize}
+    \item \textbf{compatible:} es el nombre del dispositivo al que representa el nodo. El formato recomendado es "fabricante,dispositivo", por ejemplo, "ti,hdc1010".
+    \item \textbf{reg:} información utilizada para direccionar el dispositivo. Suele ser una secuencia <dirección longitud>, donde la dirección es la dirección base y la longitud el numeros de bytes que ocupan sus registros. En dispositivos I2C puede ser el addres donde no hay longitud.
+    \item \textbf{status:} describe si el nodo está habilitado. En Zephyr importan los estados "okay" y "disabled".
+\end{itemize}
+
+\subsection{Nodos aliases y chosen}
+
+Además de las etiquetas, para referirse a los nodos se pueden usar los nodos aliases y chosen.
+
+\begin{lstlisting}
+/dts-v1/;
+
+/ {
+    chosen {
+        zephyr,console = &uart0;
+    };
+
+    aliases {
+        my-uart = &uart0;
+    };
+
+    soc {
+        uart0: serial@12340000 {
+            ...
+        };
+    };
+};
+\end{lstlisting}
+
+Esto nos resultará útil para referirnos a distintos dispositivos desde el código de la aplicación.
+
+\subsection{Devicetree Bindings}
+
+Un devicetree binding indica los requisitos y proporciona información sobre el contenido de los 
+nodos del devicetree.
+
+\smallskip
+
+El sistema de compilación usa los bindings para validar los nodos del devicetree y generar el
+archivo \path{devicetree_generated.h}
+
+\subsubsection{Ejemplo}
+
+\begin{lstlisting}
+/* Nodo en un archivo DTS (devicetree) */
+bar-device {
+    compatible = "foo-company,bar-device";
+    num-foos = <3>;
+};
+\end{lstlisting}
+
+\begin{lstlisting}
+# Un binding (archivo .yaml)
+compatible: "foo-company,bar-device"
+
+properties:
+    num-foos:
+        type: int
+        required: true
+\end{lstlisting}
+
+Por convención los archivos de binding se llaman según su compatible, en este caso se llamaría 
+\path{foo-company,bar-device.yaml}. El sistema de compilación busca los archivos en un directorio
+\path{dts/bindings}.
+
+\smallskip
+
+El compilador verificará la existencia de la propiedad num-foos, ya que es requerida, y que sea 
+del tipo correcto. En caso de que el nodo no contenga la propiedad dará error de compilación
+indicando su ausencia. 
+
+\subsubsection{Sintaxis}
+
+\begin{itemize}
+    \item \textbf{title:} opcional, es una descripción del dispositivo, generalmente el nombre dado en su hoja de datos. Sí se usan abreviaturas indicarla entre paréntesis.
+    \item \textbf{description:} se colocan explicaciones, links a hojas de datos o ejemplos de nodos. Para realizar una descripción multilínea se utiliza el símbolo "\textbar"\ luego de los ":".
+    \item \textbf{compatible:} debe coincidir con el compatible del devicetree.
+    \item \textbf{properties:} describe las propiedades de los nodos.
+    \subitem \textbf{required:} si es true indica obligatoriedad de la propiedad, en caso de ser false es opcional.
+    \subitem \textbf{type:} indica el tipo de la propiedad, si es string, int, phandle, etc.
+    \subitem \textbf{deprecated:} si es true indica que la propiedad pronto desaparecerá. 
+    \subitem \textbf{default:} indica el valor por defecto en caso de no especificarla.
+    \subitem \textbf{enum:} luego de esta sentencia le sigue una lista de posibles valores que debe tener la propiedad.
+    \subitem \textbf{min y max:} indican los valores mínimos y máximos que puede tener la propiedad, si es un array cada elemento debe estar en el rango.
+    \subitem \textbf{min-len y max-len:} indican el número mínimo y máximo de valores en un array.
+    \subitem \textbf{const:} especifica un valor que debe tener una propiedad.
+    \item \textbf{child-binding:} se utiliza para especificar propiedades de sub-nodos dentro del nodo principal.
+    \item \textbf{bus:} si el nodo es un controlador de un bus se especifica.
+    \item \textbf{on-bus:} si el nodo utiliza un bus, como un sensor de temperatura por I2C, se indica en esta sección.
+    \item \textbf{examples:} se pueden colocar ejemplos para utilizar el devicetree.
+    \item \textbf{include:} se pueden incluir otros bindings con definiciones de propiedades en común.
+    \item \textbf{*-cells:} indica los nombres de cada celda especificada. Ejemplo:
+    
+    \begin{lstlisting}
+pwm1: pwm@algo1 {
+    compatible = "foo,pwm";
+    #pwm-cells = <2>;
+};
+
+pwm2: pwm@algo2 {
+    compatible = "bar,pwm";
+    #pwm-cells = <1>;
+};
+
+mi-nodo {
+    pwms = <&pwm1 1 2000>, <&pwm1 3000>;
+}; \end{lstlisting}
+
+    \begin{lstlisting}
+# foo,pwm.yaml
+compatible: "foo,pwm"
+...
+pwm-cells:
+  - channel
+  - period
+
+# bar,pwm.yaml
+compatible: "bar,pwm"
+...
+pwm-cells:
+  - period
+\end{lstlisting}
+
+    Esto nos permite luego referirnos a cada propiedad en el código en caso de desearlo.
+
+\end{itemize}
+
+\subsection{Acceso desde C/C++}
+
+\subsubsection{Identificar Nodos}
+
+Se pueden identificar los nodos por ruta, por la etiqueta, por alias, por el nodo chosen (DT\_CHOSEN), por número de instancia o por nodos padre/hijo (DT\_PARENT y DT\_CHILD).
+A continuación se muestra un ejemplo con distintas formas de utilización.
+
+\begin{lstlisting}
+/dts-v1/;
+
+/ {
+	aliases {
+	    sensor-controller = &i2c1;
+	};
+
+	soc {
+		i2c1: i2c@40002000 {
+		    compatible = "vnd,soc-i2c";
+			label = "I2C_1";
+			reg = <0x40002000 0x1000>;
+			status = "okay";
+			clock-frequency = <100000>;
+		};
+	};
+};
+\end{lstlisting}
+
+\begin{itemize}
+    \item DT\_PATH(soc, i2c\_40002000);
+    \item DT\_NODELABEL(i2c1);
+    \item DT\_ALIAS(sensor\_controller);
+    \item DT\_INST(0, vnd\_soc\_i2c);
+\end{itemize}
+
+Como se ve en el ejemplo, los caracteres especiales como el ''-'' y el "@" se denotan con "\_"\ en C/C++.
+
+\smallskip
+
+Los identificadores de nodos no son variables, así que en caso de querer asignarlo a una dará error, para utilizarlos se colocan en un \#define.
+
+\subsubsection{Verificar propiedades}
+
+Se puede utilizar DT\_NODE\_HAS\_PROP() para verificar que dicha propiedad esté definida, en caso de existir devuelve 1, caso contrario 0.
+
+\begin{itemize}
+    \item DT\_NODE\_HAS\_PROP(DT\_NODELABEL(i2c1), clock\_frequency); // devuelve 1
+    \item DT\_NODE\_HAS\_PROP(DT\_NODELABEL(i2c1), no\_propiedad); // devuelve 0
+\end{itemize}
+
+\subsubsection{Obtener propiedades}
+
+Se utiliza DT\_PROP(node\_id, propiedad) para obtenerla, devuelve el valor de la propiedad. En caso de ser int devuelve el número,
+si es un string devuelve una cadena de caracteres, en caso de ser una array devuelve un vector con todos los valores (se puede obtener su longitud con DT\_PROP\_LEN()).
+
+\begin{itemize}
+    \item int clk\_freq = DT\_PROP(DT\_ALIAS(sensor\_controller), clock\_frequency);
+    \item char* status = DT\_PROP(DT\_NODELABEL(i2c1), status);
+\end{itemize}
+
+Se puede obtener también la propiedad \textbf{reg} del devicetree.
+
+\begin{itemize}
+    \item DT\_REG\_ADDR(node\_id); // devuelve la dirección de reg
+    \item DT\_REG\_SIZE(node\_id); // devuelve el tamaño del reg
+\end{itemize}
+
+También hay propiedades de interrupciones, a estas se puede acceder según DT\_IRQ\_BY\_IDX(node\_id, idx, cell); Donde idx es el índice de la interrupción en el devicetree y cell es el nombre de la celda individual (si tiene dos celdas por interrupción se especifica). 
+
+\subsection{El nodo /zephyr,user}
+
+Es un nodo especial que tiene la cualidad de poder ponerle propiedades sin necesidad de tener un devicetree binding. A continuación se detallan sus posibilidades. 
+
+\subsubsection{Valores simples}
+
+\codeheader{Devicetree overlay}
+\begin{lstlisting}
+/ {
+    zephyr,user {
+        boolean;
+        number = <23>;
+        string = "hola";
+        bytes = [81 82 83];
+    };
+};
+\end{lstlisting}
+
+\codeheader{Archivo .c}
+\begin{lstlisting}
+#define ZEPHYR_USER_NODE DT_PATH(zephyr_user)
+
+DT_PROP(ZEPHYR_USER_NODE, boolean); // 1
+DT_PROP(ZEPHYR_USER_NODE, number); // 23
+DT_PROP(ZEPHYR_USER_NODE, string); // "hola"
+DT_PROP(ZEPHYR_USER_NODE, bytes); // {0x81, 0x82, 0x83}
+\end{lstlisting}
+
+\subsubsection{GPIOs}
+
+Se puede utilizar para indicar GPIOs específicos de la aplicación. Por convención se utiliza la terminación ''-gpios".
+
+\codeheader{Devicetree overlay}
+\begin{lstlisting}
+#include <zephyr/dt-bindings/gpio/gpio.h> // Flags
+
+/ {
+    zephyr,user {
+        signal-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+};
+\end{lstlisting}
+
+\codeheader{Archivo .c}
+\begin{lstlisting}
+#include <zephyr/drivers/gpio.h>
+
+#define ZEPHYR_USER_NODE DT_PATH(zephyr_user)
+
+// Estructura de configuracion de GPIO
+const struct gpio_dt_spec signal = GPIO_DT_SPEC_GET(ZEPHYR_USER_NODE, signal_gpios);
+
+// Configura el pin como salida e inicia inactiva
+gpio_pin_configure_dt(&signal, GPIO_OUTPUT_INACTIVE);
+
+// Poner el pin activo
+gpio_pin_set_dt(&signal, 1);
+\end{lstlisting}
+
+\section{Kconfig}
+
+El sistema de configuración que se utiliza para el kernel de Zephyr y sus subsistemas es Kconfig, el mismo sistema utilizado por el kernel de Linux. Su objetivo es modificar la configuración
+sin tener que modificar código. 
+
+\smallskip
+
+Las opciones de configuración se las llaman \textit{símbolos (symbols)}, y son definidos en los archivos de Kconfig, donde también se especifican dependencias entre símbolos. Estos se pueden agrupar
+en menús y submenús para mantener el sistema de configuración interactiva organizado. 
+
+\subsection{Interfaces interactivas}
+
+Existen dos interfaces interactivas, menuconfig y guiconfig. Los cambios aplicados con estos sistemas son temporales, para hacerlos permanentes es necesario modificar el archivo de configuración. Antes de ejecutar los siguientes comandos
+para abrir las interfaces es necesario compilar el proyecto.
+
+\codeheader{menuconfig}
+\begin{lstlisting}
+west build -t menuconfig
+\end{lstlisting}
+
+\codeheader{guiconfig}
+\begin{lstlisting}
+west build -t guiconfig
+\end{lstlisting}
+
+En menuconfig se navega utilizando las flechas y usando espacio y enter se entra a los menús y cambia valores. Los menús vienen indicados con \textbf{- - - \textgreater}, para salir de los menús se utiliza el escape.
+Las configuraciones booleanas vienen indicadas entre corchetes con o sin X y otro tipo viene entre paréntesis. 
+
+\smallskip
+
+Pulsando ''?" se muestra la información del símbolo seleccionado, incluyendo todos los textos, ayudas y dependencias necesarias para utilizar. 
+
+\smallskip
+
+Para encontrar un símbolo más rápidamente pulsando / se puede escribir la configuración deseada. Si el símbolo buscado no es visible (porque faltan dependencias) se activará el modo
+show-all, el mismo se puede activar o desactivas manualmente pulsando la letra A.
+
+\smallskip
+
+Una vez finalizada la configuración pulsando Q nos salda un diálogo indicando si queremos guardar la configuración (Y), no (N) o cancelar (C) la acción. Esto se guardará en el archivo \path{zephyr/.config}. 
+
+\subsection{Símbolos}
+
+\subsubsection{Visibles e invisibles}
+
+Hay dos tipos de símbolos de configuración, los visibles, que como dice el nombre, son mostrados en las interfaces interactivas para su modificación; y los invisibles, cuya configuración no es
+modificable por el usuario.
+
+\codeheader{Visible}
+\begin{lstlisting}
+config FPU
+    bool "Support floating point operations"
+    depends on HAS_FPU
+\end{lstlisting}
+
+\codeheader{Visualización en menuconfig}
+\begin{lstlisting}
+[ ] Support floating point operations
+\end{lstlisting}
+
+\codeheader{Invisible}
+\begin{lstlisting}
+config CPU_HAS_FPU
+    bool
+    help
+      This symbol is y if the CPU has a hardware floating point unit.
+\end{lstlisting}
+
+\subsubsection{Sintaxis}
+
+En la sección anterior vimos dos ejemplos de archivos Kconfig, pero todavía no sabemos su sintaxis básica. El tipo de archivo es sin formato llamado \textbf{Kconfig} simplemente. 
+\begin{itemize}
+    \item \textbf{config:} luego de esta sentencia se coloca el nombre de la configuración.
+    \item \textbf{Tipo:} se indica el tipo de configuración, puede ser bool, int o string. Si el símbolo es visible luego del tipo de dato se coloca el texto mostrado en la interfaz interactiva, caso contrario no se indica nada y será invisible.
+    \item \textbf{help:} descripción más extensa de la configuración, puede indicar que driver habilita.
+    \item \textbf{default:} valor por defecto que toma la configuración en caso de no modificarla, en caso de un bool puede ser \textit{y} para verdadero y \textit{n} para falso.
+    \item \textbf{depends on:} indica las dependencias necesarias para poder habilitar esta configuración, se deben habilitar una por una.
+    \item \textbf{select:} indica y habilita las dependencias indicadas, a diferencia del \textit{depends on} ya habilita la dependencia.
+\end{itemize}
+
+Un ejemplo más completo utilizando varias cualidades es el correspondiente al driver \textit{input GPIO keys}.
+
+\begin{lstlisting}
+config INPUT_GPIO_KEYS
+    bool "GPIO Keys input driver"
+    default y
+    depends on DT_HAS_GPIO_KEYS_ENABLED
+    select GPIO
+    help
+      Enable support for GPIO Keys input driver.
+\end{lstlisting}
+
+\subsection{Archivos de configuración}
+
+Como se mencionó en la sección \ref{estructura_app} la configuración de la aplicación se realiza en el archivo \path{prj.conf}. La sintaxis utilizada para configurar 
+los símbolos es la siguiente.
+
+\begin{lstlisting}
+CONFIG_<symbol name>=<value>
+\end{lstlisting}
+
+Como ejemplo mostraremos como activar la FPU (bool) y dos configuraciones int y string.
+
+\begin{lstlisting}
+CONFIG_FPU=y
+CONFIG_STRING="ejemplo"
+CONFIG_INT=123
+\end{lstlisting}
+
+\section{Drivers}
+
 \end{document}
