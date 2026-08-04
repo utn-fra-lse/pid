@@ -10,6 +10,8 @@
 \usepackage{array}
 
 \definecolor{codegray}{rgb}{0.95,0.95,0.95}
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codeblue}{rgb}{0.1,0.2,0.8}
 \lstset{
     backgroundcolor=\color{codegray},
     basicstyle=\ttfamily\small,
@@ -23,6 +25,12 @@
     keepspaces=true,
     literate={-}{{-}}1,
     escapeinside={(*}{*)},
+}
+
+\lstdefinestyle{estiloC}{
+    language=C,
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{codeblue}\bfseries,
 }
 
 \newcommand{\noncopynumber}[1]{%
@@ -578,7 +586,7 @@ Al ser un código base no necesitamos configurar nada, esto depende de la aplica
 
 \subsubsection{main.c}
 
-\begin{lstlisting}
+\begin{lstlisting}[style=estiloC]
 #include <zephyr/kernel.h>
 
 int main(void) {
@@ -876,7 +884,7 @@ Es un nodo especial que tiene la cualidad de poder ponerle propiedades sin neces
 \end{lstlisting}
 
 \codeheader{Archivo .c}
-\begin{lstlisting}
+\begin{lstlisting}[style=estiloC]
 #define ZEPHYR_USER_NODE DT_PATH(zephyr_user)
 
 DT_PROP(ZEPHYR_USER_NODE, boolean); // 1
@@ -901,7 +909,7 @@ Se puede utilizar para indicar GPIOs específicos de la aplicación. Por convenc
 \end{lstlisting}
 
 \codeheader{Archivo .c}
-\begin{lstlisting}
+\begin{lstlisting}[style=estiloC]
 #include <zephyr/drivers/gpio.h>
 
 #define ZEPHYR_USER_NODE DT_PATH(zephyr_user)
